@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Şef Paneli</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu;max-width:1060px;margin:24px auto;padding:0 16px}
+    input,button{font-size:16px;padding:10px}
+    select{font-size:14px;padding:6px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left}
+    button{cursor:pointer}
+    .pill{padding:4px 8px;border-radius:999px;background:#eef}
+    .new{background:#cfe8ff}.preparing{background:#fff3bf}.ready{background:#c8f7c5}.delivered{background:#eee}
+  </style>
+</head>
+<body>
+  <h2>Şef Paneli</h2>
+  <div class="row">
+    <input id="email" placeholder="şef e-posta" />
+    <input id="password" type="password" placeholder="şifre" />
+    <button id="login">Giriş</button>
+    <span id="who"></span>
+    <button id="refresh">Yenile</button>
+    <label>Durum: 
+      <select id="flt">
+        <option value="all">Tümü</option>
+        <option value="new">Yeni</option>
+        <option value="preparing">Hazırlanıyor</option>
+        <option value="ready">Hazır</option>
+      </select>
+    </label>
+    <label>İçecek:
+      <select id="fitem">
+        <option value="all">Tümü</option>
+        <option value="Çay">Çay</option><option value="Türk kahvesi">Türk kahvesi</option><option value="Nescafe">Nescafe</option><option value="Soda">Soda</option><option value="Su">Su</option><option value="Limonata">Limonata</option><option value="Bitki çayı">Bitki çayı</option>
+      </select>
+    </label>
+  </div>
+
+  <table>
+    <thead><tr><th>Zaman</th><th>Oda</th><th>İçecek</th><th>Adet</th><th>Not</th><th>Durum</th><th>İşlem</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <script type="module">
+    import { createClient } from "https://esm.run/@supabase/supabase-js@2";
+    const SUPABASE_URL = "https://bhafjanccabvsoekrzgd.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoYWZqYW5jY2FidnNvZWtyemdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDE1MjcsImV4cCI6MjA3NDExNzUyN30.dRuD1dqOnkmqARCEybkYNinkrxVnslvRJ7DpN2aGPoc";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const tbody = document.getElementById('tbody');
+    const who = document.getElementById('who');
+    const flt = document.getElementById('flt');
+    const fitem = document.getElementById('fitem');
+
+    function row(o){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${new Date(o.created_at).toLocaleTimeString()}</td>
+        <td>${o.room}</td>
+        <td>${o.item || ''}</td>
+        <td>${o.qty}</td>
+        <td>${o.note || ''}</td>
+        <td><span class="pill ${o.status}">${o.status}</span></td>
+        <td>
+          <button data-id="${o.id}" data-next="preparing">Hazırlanıyor</button>
+          <button data-id="${o.id}" data-next="ready">Hazır</button>
+          <button data-id="${o.id}" data-next="delivered">Teslim</button>
+        </td>`;
+      return tr;
+    }
+
+    async function refresh(){
+      let q = supabase.from('orders').select('*').order('created_at', { ascending: true }).limit(300);
+      const fs = flt.value; if(fs !== 'all') q = q.eq('status', fs);
+      const fi = fitem.value; if(fi !== 'all') q = q.eq('item', fi);
+      const { data, error } = await q;
+      if(error) return console.error(error);
+      tbody.innerHTML='';
+      data.forEach(o => tbody.appendChild(row(o)));
+    }
+    document.getElementById('refresh').onclick = refresh;
+    flt.onchange = refresh; fitem.onchange = refresh;
+
+    tbody.addEventListener('click', async (e)=>{
+      const btn = e.target.closest('button'); if(!btn) return;
+      const id = btn.dataset.id, next = btn.dataset.next;
+      const { error } = await supabase.from('orders').update({ status: next }).eq('id', id);
+      if(error) alert(error.message);
+    });
+
+    supabase.channel('orders-feed')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' },
+        payload => refresh())
+      .subscribe();
+
+    document.getElementById('login').addEventListener('click', async ()=>{
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if(error){ alert(error.message); return; }
+      who.textContent = `Giriş yapıldı: ${data.user.email}`;
+      await refresh();
+    });
+
+    refresh();
+  </script>
+</body>
+</html>

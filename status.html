@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>İçecek Durum Panosu</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu;margin:0;padding:16px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+    .card{border:1px solid #ddd;border-radius:12px;padding:12px}
+    .title{font-weight:600;margin-bottom:8px}
+    .pill{padding:4px 8px;border-radius:999px;display:inline-block}
+    .new{background:#cfe8ff}.preparing{background:#fff3bf}.ready{background:#c8f7c5}.delivered{background:#eee}
+  </style>
+</head>
+<body>
+  <h2>İçecek Durum Panosu</h2>
+  <div class="grid" id="grid"></div>
+
+  <script type="module">
+    import { createClient } from "https://esm.run/@supabase/supabase-js@2";
+    const supabase = createClient("https://bhafjanccabvsoekrzgd.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoYWZqYW5jY2FidnNvZWtyemdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDE1MjcsImV4cCI6MjA3NDExNzUyN30.dRuD1dqOnkmqARCEybkYNinkrxVnslvRJ7DpN2aGPoc");
+    const grid = document.getElementById('grid');
+
+    function card(o){
+      const div = document.createElement('div');
+      div.className='card';
+      div.innerHTML = `
+        <div class="title">${o.room} — ${new Date(o.created_at).toLocaleTimeString()}</div>
+        <div>İçecek: <b>${o.item || '-'}</b></div>
+        <div>Adet: <b>${o.qty}</b></div>
+        <div>Not: ${o.note || '-'}</div>
+        <div class="pill ${o.status}">${o.status}</div>
+      `;
+      return div;
+    }
+
+    async function refresh(){
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if(error) return console.error(error);
+      grid.innerHTML='';
+      data.forEach(o => grid.appendChild(card(o)));
+    }
+
+    supabase.channel('orders-feed')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, payload => refresh())
+      .subscribe();
+
+    refresh();
+  </script>
+</body>
+</html>

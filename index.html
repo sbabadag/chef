@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Çay / İçecek Siparişi</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu;max-width:560px;margin:24px auto;padding:0 16px}
+    label{display:block;margin:12px 0 4px}
+    input,select,button{font-size:16px;padding:10px;width:100%}
+    button{margin-top:16px;cursor:pointer}
+    .ok{color:#0a0} .err{color:#a00}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <h2>İçecek Siparişi</h2>
+  <form id="f">
+    <label>Oda / Kişi</label>
+    <select id="room" required>
+      <option value="" disabled selected>Seçiniz…</option>
+      <option value="Selahattin Babadag">Selahattin Babadag</option><option value="Mustafa Akbal">Mustafa Akbal</option><option value="Teknik ofis">Teknik ofis</option><option value="Muhasebe">Muhasebe</option><option value="Proje Odası">Proje Odası</option><option value="Toplantı odası">Toplantı odası</option><option value="Mutfak">Mutfak</option><option value="İşçi Mutfak">İşçi Mutfak</option><option value="Bahçe">Bahçe</option>
+    </select>
+
+    <label>İçecek</label>
+    <select id="item" required>
+      <option value="Çay">Çay</option><option value="Türk kahvesi">Türk kahvesi</option><option value="Nescafe">Nescafe</option><option value="Soda">Soda</option><option value="Su">Su</option><option value="Limonata">Limonata</option><option value="Bitki çayı">Bitki çayı</option><option value="Diğer…">Diğer…</option>
+    </select>
+    <input id="customItem" class="hidden" placeholder="İçecek adı (ör. soğuk kahve)" />
+
+    <label>Adet</label>
+    <input id="qty" type="number" min="1" value="1" required />
+
+    <label>Not</label>
+    <input id="note" placeholder="şekersiz, demli…"/>
+    <button type="submit">Sipariş Ver ☕</button>
+  </form>
+  <p id="msg"></p>
+
+  <script type="module">
+    import { createClient } from "https://esm.run/@supabase/supabase-js@2";
+    const SUPABASE_URL = "https://bhafjanccabvsoekrzgd.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoYWZqYW5jY2FidnNvZWtyemdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDE1MjcsImV4cCI6MjA3NDExNzUyN30.dRuD1dqOnkmqARCEybkYNinkrxVnslvRJ7DpN2aGPoc";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // QR ile ?room & ?item parametreleri
+    const params = new URLSearchParams(location.search);
+    const preRoom = params.get('room');
+    const preItem = params.get('item');
+    if(preRoom) document.getElementById('room').value = preRoom;
+    if(preItem) document.getElementById('item').value = preItem;
+
+    const itemSel = document.getElementById('item');
+    const custom = document.getElementById('customItem');
+    itemSel.addEventListener('change', ()=>{
+      custom.classList.toggle('hidden', itemSel.value !== 'Diğer…');
+      if(itemSel.value !== 'Diğer…') custom.value = '';
+    });
+
+    const form = document.getElementById('f');
+    const msg = document.getElementById('msg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      const room = document.getElementById('room').value.trim();
+      let item = document.getElementById('item').value;
+      if(item === 'Diğer…') item = custom.value.trim() || 'Diğer';
+      const qty  = parseInt(document.getElementById('qty').value || '1', 10);
+      const note = document.getElementById('note').value.trim();
+
+      const { data, error } = await supabase.from('orders').insert([{ room, item, qty, note }]).select('id');
+      if (error) { msg.textContent = 'Hata: ' + error.message; msg.className='err'; return; }
+      msg.textContent = `Sipariş alındı. ID: ${data[0].id}`;
+      msg.className='ok';
+      form.reset();
+      itemSel.value = 'Çay'; custom.classList.add('hidden'); // default
+    });
+  </script>
+</body>
+</html>
