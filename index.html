@@ -10,8 +10,10 @@
     header{background:#7c3aed;color:white;padding:10px;}
     .menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;padding:10px;}
     .item{background:white;padding:10px;border-radius:8px;text-align:center;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,0.1);}
-    .cart{padding:10px;position:fixed;bottom:0;left:0;right:0;background:white;border-top:2px solid #ddd;}
+    .cart,.orders{padding:10px;position:relative;background:white;border-top:2px solid #ddd;margin-top:15px;}
     button{padding:8px 12px;border:none;border-radius:6px;cursor:pointer;background:#7c3aed;color:white;}
+    .status-new{color:orange;} .status-received{color:blue;}
+    .status-done{color:green;} .status-cancelled{color:red;}
   </style>
 </head>
 <body>
@@ -45,9 +47,6 @@
     <div class="item" onclick="addToCart('Soğuk Çay')">Soğuk Çay</div>
     <div class="item" onclick="addToCart('Limonata')">Limonata</div>
   </div>
-
-  <h3>Durum</h3>
-  <pre id="out">Sipariş bekleniyor...</pre>
 </main>
 
 <div class="cart">
@@ -56,8 +55,13 @@
   <button onclick="placeOrder()">Sipariş Ver</button>
 </div>
 
+<div class="orders">
+  <h3>Aktif Siparişlerim</h3>
+  <div id="ordersList">Henüz siparişiniz yok.</div>
+</div>
+
 <script>
-const SUPABASE_URL="https://bhafjanccabvsoekrzgd.supabase.co";
+const SUPABASE_URL="https://bhafjanccabvsoekrzgd.supabase.co/rest/v1/orders";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoYWZqYW5jY2FidnNvZWtyemdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg1NDE1MjcsImV4cCI6MjA3NDExNzUyN30.dRuD1dqOnkmqARCEybkYNinkrxVnslvRJ7DpN2aGPoc";
 const sb = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
@@ -73,14 +77,29 @@ function dec(i){CART[i].qty--; if(CART[i].qty<=0)CART.splice(i,1); renderCart();
 async function placeOrder(){
   const room=document.getElementById("room").value;
   const note=document.getElementById("note").value;
-  let msgs=[];
   for(const row of CART){
-    let {data,error}=await sb.from("orders").insert([{room,item:row.name,qty:row.qty,note,status:"new"}]).select();
-    if(error) msgs.push("Hata:"+error.message); else msgs.push("Sipariş kaydedildi: "+row.name);
+    await sb.from("orders").insert([{room,item:row.name,qty:row.qty,note,status:"new"}]);
   }
-  document.getElementById("out").textContent=msgs.join("\\n");
   CART=[]; renderCart();
+  loadOrders();
 }
+
+// Load active orders for this room
+async function loadOrders(){
+  const room=document.getElementById("room").value;
+  if(!room){ document.getElementById("ordersList").innerText="Oda giriniz."; return; }
+  let {data,error}=await sb.from("orders").select("id,item,qty,status").eq("room",room).order("created_at",{ascending:false}).limit(5);
+  if(error){ console.error(error); return; }
+  const box=document.getElementById("ordersList");
+  if(!data || data.length==0){ box.innerText="Siparişiniz yok."; return; }
+  box.innerHTML="";
+  data.forEach(o=>{
+    box.innerHTML+=`<div>${o.item} x${o.qty} <span class="status-${o.status}">${o.status}</span></div>`;
+  });
+}
+
+// Poll every 5s
+setInterval(loadOrders,5000);
 </script>
 </body>
 </html>
