@@ -2,56 +2,65 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>Chef Sipariş</title>
+  <title>Chef Sipariş Sistemi</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <style>
     body{font-family:system-ui;margin:0;background:#f8fafc;}
-    header{background:#7c3aed;color:white;padding:10px;}
+    header{background:#7c3aed;color:white;padding:15px;text-align:center;}
+    h2{margin:0;}
+    .form{padding:15px;background:#fff;margin:10px;border-radius:8px;}
     .menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;padding:10px;}
-    .item{background:white;padding:10px;border-radius:8px;text-align:center;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,0.1);}
-    .cart,.orders{padding:10px;background:white;border-top:2px solid #ddd;margin-top:15px;}
-    button{padding:8px 12px;border:none;border-radius:6px;cursor:pointer;background:#7c3aed;color:white;}
+    .item{background:white;padding:12px;border-radius:8px;text-align:center;
+          cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.1);transition:0.2s;}
+    .item:hover{background:#ede9fe;}
+    .cart,.orders{padding:15px;background:white;margin:10px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+    button{padding:10px 16px;border:none;border-radius:6px;cursor:pointer;background:#7c3aed;color:white;font-size:15px;}
+    button:hover{background:#6d28d9;}
     .status-new{color:orange;} .status-received{color:blue;}
     .status-done{color:green;font-weight:bold;} .status-cancelled{color:red;}
   </style>
 </head>
 <body>
 <header><h2>Chef Sipariş Sistemi</h2></header>
-<main style="padding:10px;margin-bottom:200px;">
-  <label>Oda / Masa:</label><input id="room"><br>
-  <label>Not:</label><input id="note"><br>
 
-  <h3>Çaylar</h3>
-  <div class="menu">
-    <div class="item" onclick="addToCart('Çay')">Çay</div>
-    <div class="item" onclick="addToCart('Adaçayı')">Adaçayı</div>
-    <div class="item" onclick="addToCart('Ihlamur')">Ihlamur</div>
-  </div>
+<div class="form">
+  <label>Oda / Masa:</label><br>
+  <input id="room" style="width:100%;padding:8px;"><br><br>
+  <label>Not:</label><br>
+  <input id="note" style="width:100%;padding:8px;">
+</div>
 
-  <h3>Kahveler</h3>
-  <div class="menu">
-    <div class="item" onclick="addToCart('Türk Kahvesi')">Türk Kahvesi</div>
-    <div class="item" onclick="addToCart('Latte')">Latte</div>
-    <div class="item" onclick="addToCart('Espresso')">Espresso</div>
-  </div>
+<h3 style="padding-left:15px;">Çaylar</h3>
+<div class="menu">
+  <div class="item" onclick="addToCart('Çay')">Çay</div>
+  <div class="item" onclick="addToCart('Adaçayı')">Adaçayı</div>
+  <div class="item" onclick="addToCart('Ihlamur')">Ihlamur</div>
+</div>
 
-  <h3>Sıcak İçecekler</h3>
-  <div class="menu">
-    <div class="item" onclick="addToCart('Sıcak Çikolata')">Sıcak Çikolata</div>
-    <div class="item" onclick="addToCart('Salep')">Salep</div>
-  </div>
+<h3 style="padding-left:15px;">Kahveler</h3>
+<div class="menu">
+  <div class="item" onclick="addToCart('Türk Kahvesi')">Türk Kahvesi</div>
+  <div class="item" onclick="addToCart('Latte')">Latte</div>
+  <div class="item" onclick="addToCart('Espresso')">Espresso</div>
+</div>
 
-  <h3>Soğuk İçecekler</h3>
-  <div class="menu">
-    <div class="item" onclick="addToCart('Soğuk Çay')">Soğuk Çay</div>
-    <div class="item" onclick="addToCart('Limonata')">Limonata</div>
-  </div>
-</main>
+<h3 style="padding-left:15px;">Sıcak İçecekler</h3>
+<div class="menu">
+  <div class="item" onclick="addToCart('Sıcak Çikolata')">Sıcak Çikolata</div>
+  <div class="item" onclick="addToCart('Salep')">Salep</div>
+</div>
+
+<h3 style="padding-left:15px;">Soğuk İçecekler</h3>
+<div class="menu">
+  <div class="item" onclick="addToCart('Soğuk Çay')">Soğuk Çay</div>
+  <div class="item" onclick="addToCart('Limonata')">Limonata</div>
+</div>
 
 <div class="cart">
   <h3>Sepetiniz</h3>
-  <div id="cartItems"></div>
+  <div id="cartItems">Henüz ürün eklemediniz.</div>
+  <br>
   <button onclick="placeOrder()">Sipariş Ver</button>
 </div>
 
@@ -63,13 +72,17 @@
 <script>
 const SUPABASE_URL="https://bhafjanccabvsoekrzgd.supabase.co";
 const SUPABASE_KEY="sb_publishable_vJ1BnHE-hCOEfSUHAbie4w_T6PU03YC";
-
-const sb = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let CART=[];
 function renderCart(){
   const box=document.getElementById("cartItems"); box.innerHTML="";
-  CART.forEach((r,i)=>{ box.innerHTML+=`${r.name} x${r.qty} <button onclick="dec(${i})">-</button> <button onclick="inc(${i})">+</button><br>`; });
+  if(CART.length===0){box.innerText="Henüz ürün eklemediniz."; return;}
+  CART.forEach((r,i)=>{ 
+    box.innerHTML+=`${r.name} x${r.qty} 
+    <button onclick="dec(${i})">-</button> 
+    <button onclick="inc(${i})">+</button><br>`; 
+  });
 }
 function addToCart(name){let f=CART.find(r=>r.name===name); if(f)f.qty++; else CART.push({name,qty:1}); renderCart();}
 function inc(i){CART[i].qty++; renderCart();}
@@ -77,9 +90,11 @@ function dec(i){CART[i].qty--; if(CART[i].qty<=0)CART.splice(i,1); renderCart();
 
 async function placeOrder(){
   const room=document.getElementById("room").value;
+  if(!room){alert("Oda / Masa giriniz."); return;}
   const note=document.getElementById("note").value;
   for(const row of CART){
-    await sb.from("orders").insert([{room,item:row.name,qty:row.qty,note,status:"new"}]);
+    let {error}=await sb.from("orders").insert([{room,item:row.name,qty:row.qty,note,status:"new"}]);
+    if(error) console.error(error);
   }
   CART=[]; renderCart();
   loadOrders();
@@ -101,4 +116,5 @@ setInterval(loadOrders,5000);
 </script>
 </body>
 </html>
+
 
